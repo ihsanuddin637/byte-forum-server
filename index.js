@@ -33,6 +33,28 @@ async function run() {
       res.send(result);
     });
 
+    // app.get("/users", async (req, res) => {
+    //   const { search } = req.query;
+
+    //   try {
+    //     let query = {};
+    //     if (search) {
+    //       query = { name: { $regex: search, $options: "i" } }; // case-insensitive search
+    //     }
+    //     const users = await User.find(query);
+    //     res.json(users);
+    //   } catch (err) {
+    //     res.status(500).json({ message: "Server Error", error: err.message });
+    //   }
+    // });
+
+    // Get Request by All User Data
+    app.get("/user-data", async (req, res) => {
+      const user = req.body;
+      const result = await userCollection.find(user).toArray();
+      res.send(result);
+    });
+
     // Post Get request by email
     app.get("/user/:email", async (req, res) => {
       const email = req.params.email;
@@ -62,7 +84,7 @@ async function run() {
       const email = req.params.email;
       const query = { email: email };
       const result = await userCollection.findOne(query);
-      res.send({role: result?.role});
+      res.send({ role: result?.role });
     });
 
     // All Post - Post request
@@ -77,6 +99,12 @@ async function run() {
       const userData = req.body;
       userData.membership = "Bronze";
       userData.role = "client";
+      const alreadyExist = await userCollection.findOne({
+        email: userData?.email,
+      });
+      if (alreadyExist) {
+        return;
+      }
       const result = await userCollection.insertOne(userData);
       res.send(result);
     });

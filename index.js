@@ -1,0 +1,103 @@
+require("dotenv").config();
+const express = require("express");
+const app = express();
+var cors = require("cors");
+const { MongoClient, ServerApiVersion } = require("mongodb");
+const port = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.mm63pmb.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
+
+// Create a MongoClient with a MongoClientOptions object to set the Stable API version
+const client = new MongoClient(uri, {
+  serverApi: {
+    version: ServerApiVersion.v1,
+    strict: true,
+    deprecationErrors: true,
+  },
+});
+
+async function run() {
+  try {
+    // Connect the client to the server	(optional starting in v4.7)
+
+    const postCollection = client.db("byteForumDB").collection("post");
+    const userCollection = client.db("byteForumDB").collection("user");
+
+    // All Post Get request
+    app.get("/post-data", async (req, res) => {
+      const postData = req.body;
+      const result = await postCollection.find(postData).toArray();
+      res.send(result);
+    });
+
+    // Post Get request by email
+    app.get("/user/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await postCollection.find(query).toArray();
+      res.send(result);
+    });
+
+    // Post Get request by email with limited data
+    app.get("/my-post/user/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await postCollection.find(query).limit(3).toArray();
+      res.send(result);
+    });
+
+    // User Get request by email
+    app.get("/users/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await userCollection.findOne(query);
+      res.send(result);
+    });
+
+    // User Get request by email for role
+    app.get("/users/role/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await userCollection.findOne(query);
+      res.send({role: result?.role});
+    });
+
+    // All Post - Post request
+    app.post("/post-data", async (req, res) => {
+      const postData = req.body;
+      const result = await postCollection.insertOne(postData);
+      res.send(result);
+    });
+
+    // User Post request
+    app.post("/user-data", async (req, res) => {
+      const userData = req.body;
+      userData.membership = "Bronze";
+      userData.role = "client";
+      const result = await userCollection.insertOne(userData);
+      res.send(result);
+    });
+
+    await client.connect();
+    // Send a ping to confirm a successful connection
+    await client.db("admin").command({ ping: 1 });
+    console.log(
+      "Pinged your deployment. You successfully connected to MongoDB!"
+    );
+  } finally {
+    // Ensures that the client will close when you finish/error
+    // await client.close();
+  }
+}
+run().catch(console.dir);
+
+app.get("/", (req, res) => {
+  res.send("Hello From Byte Forum Server!");
+});
+
+app.listen(port, () => {
+  console.log(`Byte Forum Server Running on port ${port}`);
+});

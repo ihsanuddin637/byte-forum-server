@@ -2,7 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const app = express();
 var cors = require("cors");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const port = process.env.PORT || 3000;
 
 app.use(cors());
@@ -25,11 +25,31 @@ async function run() {
 
     const postCollection = client.db("byteForumDB").collection("post");
     const userCollection = client.db("byteForumDB").collection("user");
+    const tagCollection = client.db("byteForumDB").collection("tag");
+    const announcementCollection = client
+      .db("byteForumDB")
+      .collection("announcement");
+    const commentCollection = client
+      .db("byteForumDB")
+      .collection("comment");
 
     // All Post Get request
     app.get("/post-data", async (req, res) => {
       const postData = req.body;
       const result = await postCollection.find(postData).toArray();
+      res.send(result);
+    });
+
+    app.get("/post-data/order", async (req, res) => {
+      const cursor = postCollection.find({}).sort({ time: -1 });
+      const result = await cursor.toArray();
+      res.send(result);
+    });
+
+    app.get("/post-data/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await postCollection.findOne(query);
       res.send(result);
     });
 
@@ -87,9 +107,24 @@ async function run() {
       res.send({ role: result?.role });
     });
 
+    // Tag Get request
+    app.get("/tag-data", async (req, res) => {
+      const tag = req.body;
+      const result = await tagCollection.find(tag).toArray();
+      res.send(result);
+    });
+
+    // Announcement Get request
+    app.get("/announcement-data", async (req, res) => {
+      const announcement = req.body;
+      const result = await announcementCollection.find(announcement).toArray();
+      res.send(result);
+    });
+
     // All Post - Post request
     app.post("/post-data", async (req, res) => {
       const postData = req.body;
+      postData.time = new Date().toISOString();
       const result = await postCollection.insertOne(postData);
       res.send(result);
     });
@@ -106,6 +141,27 @@ async function run() {
         return;
       }
       const result = await userCollection.insertOne(userData);
+      res.send(result);
+    });
+
+    // Tag Post request
+    app.post("/tag-data", async (req, res) => {
+      const tag = req.body;
+      const result = await tagCollection.insertOne(tag);
+      res.send(result);
+    });
+
+    // Announcement  Post request
+    app.post("/announcement-data", async (req, res) => {
+      const announcement = req.body;
+      const result = await announcementCollection.insertOne(announcement);
+      res.send(result);
+    });
+
+    // Comment  Post request
+    app.post("/comment-data", async (req, res) => {
+      const comment = req.body;
+      const result = await commentCollection.insertOne(comment);
       res.send(result);
     });
 

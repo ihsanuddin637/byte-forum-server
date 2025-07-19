@@ -121,6 +121,27 @@ async function run() {
       res.send(result);
     });
 
+      app.get("/search-by-tag", async (req, res) => {
+    const search = req.query.search;
+
+    if (!search) {
+      return res.status(400).json({ message: "Search term is required." });
+    }
+
+    try {
+      const result = await postCollection
+        .find({
+          category: { $regex: new RegExp(search, "i") }, // case-insensitive match
+        })
+        .toArray();
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error("Error searching by tag:", error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
     // All Post - Post request
     app.post("/post-data", async (req, res) => {
       const postData = req.body;
@@ -164,6 +185,14 @@ async function run() {
       const result = await commentCollection.insertOne(comment);
       res.send(result);
     });
+
+    // Comment  Post request
+    // app.post("/create-payment", async (req, res) => {
+    //   const {price} = req.body;
+    //   // const result = await commentCollection.insertOne(comment);
+    //   console.log(price)
+    //   res.send({price});
+    // });
 
     await client.connect();
     // Send a ping to confirm a successful connection

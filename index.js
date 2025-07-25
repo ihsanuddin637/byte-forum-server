@@ -87,6 +87,12 @@ async function run() {
 			res.send(result);
 		});
 
+		app.get('/comment-data', async (req, res) => {
+			const comment = req.body;
+			const result = await commentCollection.find(comment).toArray();
+			res.send(result);
+		});
+
 		app.get('/search-by-tag', async (req, res) => {
 			const search = req.query.search;
 			if (!search) return res.status(400).json({ message: 'Search term is required.' });

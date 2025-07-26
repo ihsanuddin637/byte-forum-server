@@ -27,6 +27,7 @@ async function run() {
 		const tagCollection = client.db('byteForumDB').collection('tag');
 		const announcementCollection = client.db('byteForumDB').collection('announcement');
 		const commentCollection = client.db('byteForumDB').collection('comment');
+		const reportedCommentCollection = client.db('byteForumDB').collection('reportedComment');
 
 		// ===========================
 		// GET Requests
@@ -160,6 +161,12 @@ async function run() {
 			res.send(result);
 		});
 
+		app.post('/reported-comment', async (req, res) => {
+			const reportedComment = req.body;
+			const result = await reportedCommentCollection.insertOne(reportedComment);
+			res.send(result);
+		});
+
 		// ===========================
 		// PATCH Requests
 		// ===========================
@@ -203,7 +210,7 @@ app.patch('/user/role/:email', async (req, res) => {
 		
 		app.delete('/post-delete/:id', async(req, res) => {
 			const id = req.params.id;
-			const query = {_id: new ObjectId(id)}
+			const query = { _id: new ObjectId(id) }
 			const result = await postCollection.deleteOne(query);
 			res.send(result)
 		})

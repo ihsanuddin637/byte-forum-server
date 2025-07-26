@@ -39,7 +39,7 @@ async function run() {
 		});
 
 		app.get('/post-data/order', async (req, res) => {
-			const result = await postCollection.find({}).sort({ time: -1 }).toArray();
+			const result = await postCollection.find({}).sort({ time: -1 }).limit(5).toArray();
 			res.send(result);
 		});
 
@@ -61,9 +61,9 @@ async function run() {
 		});
 
 		app.get('/my-post/user/:email', async (req, res) => {
-			const result = await postCollection.find({ email: req.params.email }).limit(3).toArray();
+			const result = await postCollection.find({ email: req.params.email }).sort({ time: -1 }).limit(3).toArray();
 			res.send(result);
-		});
+		});	
 
 		app.get('/users/:email', async (req, res) => {
 			const result = await userCollection.findOne({ email: req.params.email });
@@ -93,11 +93,16 @@ async function run() {
 			res.send(result);
 		});
 
-		app.get('/single-user-comment-data/:id', async (req, res) => {
-			const id = req.params.id;
-			const query = { postId: id };
-			const result = await commentCollection.find(query).toArray();
-			res.send(result);
+		// app.get('/post-comment-data/:id', async (req, res) => {
+		// 	const id = req.params.id;
+		// 	const query = { postId: id };
+		// 	const result = await commentCollection.find(query).toArray();
+		// 	res.send(result);
+		// });
+
+		app.get('/my-comment/:email', async (req, res) => {
+		const result = await commentCollection.find({ post_owner_email: req.params.email }).toArray();
+		res.send(result);
 		});
 
 		app.get('/search-by-tag', async (req, res) => {
@@ -129,7 +134,7 @@ async function run() {
 		app.post('/user-data', async (req, res) => {
 			const userData = req.body;
 			userData.membership = 'Bronze';
-			userData.role = 'client';
+			userData.role = 'Client';
 
 			const alreadyExist = await userCollection.findOne({ email: userData?.email });
 			if (alreadyExist) return;

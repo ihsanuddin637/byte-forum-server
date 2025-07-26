@@ -93,12 +93,12 @@ async function run() {
 			res.send(result);
 		});
 
-		// app.get('/post-comment-data/:id', async (req, res) => {
-		// 	const id = req.params.id;
-		// 	const query = { postId: id };
-		// 	const result = await commentCollection.find(query).toArray();
-		// 	res.send(result);
-		// });
+		app.get('/post-comment-data/:id', async (req, res) => {
+			const id = req.params.id;
+			const query = { postId: id };
+			const result = await commentCollection.find(query).toArray();
+			res.send(result);
+		});
 
 		app.get('/my-comment/:email', async (req, res) => {
 		const result = await commentCollection.find({ post_owner_email: req.params.email }).toArray();

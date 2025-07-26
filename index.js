@@ -183,6 +183,7 @@ async function run() {
 			}
 		});
 
+
 app.patch('/user/role/:email', async (req, res) => {
   const email = req.params.email;
   const { role } = req.body;
@@ -195,6 +196,17 @@ app.patch('/user/role/:email', async (req, res) => {
   const result = await userCollection.updateOne(filter, updateDoc);
   res.send(result);
 });
+
+		// ===========================
+		// DELETE Requests
+		// ===========================
+		
+		app.delete('/post-delete/:id', async(req, res) => {
+			const id = req.params.id;
+			const query = {_id: new ObjectId(id)}
+			const result = await postCollection.deleteOne(query);
+			res.send(result)
+		})
 
 		// ===========================
 		// Connect to DB

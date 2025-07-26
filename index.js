@@ -94,6 +94,12 @@ async function run() {
 			res.send(result);
 		});
 
+		app.get('/reported-comment', async (req, res) => {
+			const reportedComment = req.body;
+			const result = await reportedCommentCollection.find(reportedComment).toArray();
+			res.send(result);
+		});
+
 		app.get('/post-comment-data/:id', async (req, res) => {
 			const id = req.params.id;
 			const query = { postId: id };

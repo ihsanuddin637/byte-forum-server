@@ -183,6 +183,19 @@ async function run() {
 			}
 		});
 
+app.patch('/user/role/:email', async (req, res) => {
+  const email = req.params.email;
+  const { role } = req.body;
+
+  const filter = { email: email };
+  const updateDoc = {
+    $set: { role: role }, // Correct way to update the 'role' field
+  };
+
+  const result = await userCollection.updateOne(filter, updateDoc);
+  res.send(result);
+});
+
 		// ===========================
 		// Connect to DB
 		// ===========================

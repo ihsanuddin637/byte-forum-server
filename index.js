@@ -37,6 +37,11 @@ async function run() {
     // GET Requests
     // ===========================
 
+    app.get("/post-data-count", async (req, res) => {
+      const count = await postCollection.estimatedDocumentCount();
+      res.send({ count });
+    });
+
     app.get("/post-data", async (req, res) => {
       const postData = req.body;
       const result = await postCollection.find(postData).toArray();

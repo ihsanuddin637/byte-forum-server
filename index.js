@@ -1,9 +1,9 @@
-require('dotenv').config();
-const express = require('express');
+require("dotenv").config();
+const express = require("express");
 const app = express();
-const cors = require('cors');
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-
+const cors = require("cors");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+const stripe = require("stripe")(process.env.STRIPE_SK_KEY);
 const port = process.env.PORT || 3000;
 
 app.use(cors());
@@ -12,235 +12,278 @@ app.use(express.json());
 // MongoDB Connection
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.mm63pmb.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 const client = new MongoClient(uri, {
-	serverApi: {
-		version: ServerApiVersion.v1,
-		strict: true,
-		deprecationErrors: true,
-	},
+  serverApi: {
+    version: ServerApiVersion.v1,
+    strict: true,
+    deprecationErrors: true,
+  },
 });
 
 async function run() {
-	try {
-		// Database Collections
-		const postCollection = client.db('byteForumDB').collection('post');
-		const userCollection = client.db('byteForumDB').collection('user');
-		const tagCollection = client.db('byteForumDB').collection('tag');
-		const announcementCollection = client.db('byteForumDB').collection('announcement');
-		const commentCollection = client.db('byteForumDB').collection('comment');
-		const reportedCommentCollection = client.db('byteForumDB').collection('reportedComment');
+  try {
+    // Database Collections
+    const postCollection = client.db("byteForumDB").collection("post");
+    const userCollection = client.db("byteForumDB").collection("user");
+    const tagCollection = client.db("byteForumDB").collection("tag");
+    const announcementCollection = client
+      .db("byteForumDB")
+      .collection("announcement");
+    const commentCollection = client.db("byteForumDB").collection("comment");
+    const reportedCommentCollection = client
+      .db("byteForumDB")
+      .collection("reportedComment");
 
-		// ===========================
-		// GET Requests
-		// ===========================
+    // ===========================
+    // GET Requests
+    // ===========================
 
-		app.get('/post-data', async (req, res) => {
-			const postData = req.body;
-			const result = await postCollection.find(postData).toArray();
-			res.send(result);
-		});
+    app.get("/post-data", async (req, res) => {
+      const postData = req.body;
+      const result = await postCollection.find(postData).toArray();
+      res.send(result);
+    });
 
-		app.get('/post-data/order', async (req, res) => {
-			const result = await postCollection.find({}).sort({ time: -1 }).limit(5).toArray();
-			res.send(result);
-		});
+    app.get("/post-data/order", async (req, res) => {
+      const result = await postCollection.find({}).sort({ time: -1 }).toArray();
+      res.send(result);
+    });
 
-		app.get('/post-data/:id', async (req, res) => {
-			const id = req.params.id;
-			const result = await postCollection.findOne({ _id: new ObjectId(id) });
-			res.send(result);
-		});
+    app.get("/post-data/:id", async (req, res) => {
+      const id = req.params.id;
+      const result = await postCollection.findOne({ _id: new ObjectId(id) });
+      res.send(result);
+    });
 
-		app.get('/user-data', async (req, res) => {
-			const user = req.body;
-			const result = await userCollection.find(user).toArray();
-			res.send(result);
-		});
+    app.get("/user-data", async (req, res) => {
+      const user = req.body;
+      const result = await userCollection.find(user).toArray();
+      res.send(result);
+    });
 
-		app.get('/user/:email', async (req, res) => {
-			const result = await postCollection.find({ email: req.params.email }).toArray();
-			res.send(result);
-		});
+    app.get("/user/:email", async (req, res) => {
+      const result = await postCollection
+        .find({ email: req.params.email })
+        .toArray();
+      res.send(result);
+    });
 
-		app.get('/my-post/user/:email', async (req, res) => {
-			const result = await postCollection.find({ email: req.params.email }).sort({ time: -1 }).limit(3).toArray();
-			res.send(result);
-		});	
+    app.get("/my-post/user/:email", async (req, res) => {
+      const result = await postCollection
+        .find({ email: req.params.email })
+        .sort({ time: -1 })
+        .limit(3)
+        .toArray();
+      res.send(result);
+    });
 
-		app.get('/users/:email', async (req, res) => {
-			const result = await userCollection.findOne({ email: req.params.email });
-			res.send(result);
-		});
+    app.get("/users/:email", async (req, res) => {
+      const result = await userCollection.findOne({ email: req.params.email });
+      res.send(result);
+    });
 
-		app.get('/users/role/:email', async (req, res) => {
-			const result = await userCollection.findOne({ email: req.params.email });
-			res.send({ role: result?.role });
-		});
+    app.get("/users/role/:email", async (req, res) => {
+      const result = await userCollection.findOne({ email: req.params.email });
+      res.send({ role: result?.role });
+    });
 
-		app.get('/tag-data', async (req, res) => {
-			const tag = req.body;
-			const result = await tagCollection.find(tag).toArray();
-			res.send(result);
-		});
+    app.get("/tag-data", async (req, res) => {
+      const tag = req.body;
+      const result = await tagCollection.find(tag).toArray();
+      res.send(result);
+    });
 
-		app.get('/announcement-data', async (req, res) => {
-			const announcement = req.body;
-			const result = await announcementCollection.find(announcement).toArray();
-			res.send(result);
-		});
+    app.get("/announcement-data", async (req, res) => {
+      const announcement = req.body;
+      const result = await announcementCollection.find(announcement).toArray();
+      res.send(result);
+    });
 
-		app.get('/comment-data', async (req, res) => {
-			const comment = req.body;
-			const result = await commentCollection.find(comment).toArray();
-			res.send(result);
-		});
+    app.get("/comment-data", async (req, res) => {
+      const comment = req.body;
+      const result = await commentCollection.find(comment).toArray();
+      res.send(result);
+    });
 
-		app.get('/reported-comment', async (req, res) => {
-			const reportedComment = req.body;
-			const result = await reportedCommentCollection.find(reportedComment).toArray();
-			res.send(result);
-		});
+    app.get("/reported-comment", async (req, res) => {
+      const reportedComment = req.body;
+      const result = await reportedCommentCollection
+        .find(reportedComment)
+        .toArray();
+      res.send(result);
+    });
 
-		app.get('/post-comment-data/:id', async (req, res) => {
-			const id = req.params.id;
-			const query = { postId: id };
-			const result = await commentCollection.find(query).toArray();
-			res.send(result);
-		});
+    app.get("/post-comment-data/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { postId: id };
+      const result = await commentCollection.find(query).toArray();
+      res.send(result);
+    });
 
-		app.get('/my-comment/:email', async (req, res) => {
-		const result = await commentCollection.find({ post_owner_email: req.params.email }).toArray();
-		res.send(result);
-		});
+    app.get("/my-comment/:email", async (req, res) => {
+      const result = await commentCollection
+        .find({ post_owner_email: req.params.email })
+        .toArray();
+      res.send(result);
+    });
 
-		app.get('/search-by-tag', async (req, res) => {
-			const search = req.query.search;
-			if (!search) return res.status(400).json({ message: 'Search term is required.' });
+    app.get("/search-by-tag", async (req, res) => {
+      const search = req.query.search;
+      if (!search)
+        return res.status(400).json({ message: "Search term is required." });
 
-			try {
-				const result = await postCollection
-					.find({ category: { $regex: new RegExp(search, 'i') } })
-					.toArray();
-				res.status(200).json(result);
-			} catch (error) {
-				console.error('Error searching by tag:', error);
-				res.status(500).json({ message: 'Internal server error' });
-			}
-		});
+      try {
+        const result = await postCollection
+          .find({ category: { $regex: new RegExp(search, "i") } })
+          .toArray();
+        res.status(200).json(result);
+      } catch (error) {
+        console.error("Error searching by tag:", error);
+        res.status(500).json({ message: "Internal server error" });
+      }
+    });
 
-		// ===========================
-		// POST Requests
-		// ===========================
+    // ===========================
+    // POST Requests
+    // ===========================
 
-		app.post('/post-data', async (req, res) => {
-			const postData = req.body;
-			postData.time = new Date().toISOString();
-			const result = await postCollection.insertOne(postData);
-			res.send(result);
-		});
+    app.post("/post-data", async (req, res) => {
+      const postData = req.body;
+      postData.time = new Date().toISOString();
+      const result = await postCollection.insertOne(postData);
+      res.send(result);
+    });
 
-		app.post('/user-data', async (req, res) => {
-			const userData = req.body;
-			userData.membership = 'Bronze';
-			userData.role = 'Client';
+    app.post("/user-data", async (req, res) => {
+      const userData = req.body;
+      userData.membership = "Bronze";
+      userData.role = "Client";
 
-			const alreadyExist = await userCollection.findOne({ email: userData?.email });
-			if (alreadyExist) return;
-			const result = await userCollection.insertOne(userData);
-			res.send(result);
-		});
+      const alreadyExist = await userCollection.findOne({
+        email: userData?.email,
+      });
+      if (alreadyExist) return;
+      const result = await userCollection.insertOne(userData);
+      res.send(result);
+    });
 
-		app.post('/tag-data', async (req, res) => {
-			const tag = req.body;
-			const result = await tagCollection.insertOne(tag);
-			res.send(result);
-		});
+    app.post("/tag-data", async (req, res) => {
+      const tag = req.body;
+      const result = await tagCollection.insertOne(tag);
+      res.send(result);
+    });
 
-		app.post('/announcement-data', async (req, res) => {
-			const announcement = req.body;
-			const result = await announcementCollection.insertOne(announcement);
-			res.send(result);
-		});
+    app.post("/announcement-data", async (req, res) => {
+      const announcement = req.body;
+      const result = await announcementCollection.insertOne(announcement);
+      res.send(result);
+    });
 
-		app.post('/comment-data', async (req, res) => {
-			const comment = req.body;
-			const result = await commentCollection.insertOne(comment);
-			res.send(result);
-		});
+    app.post("/comment-data", async (req, res) => {
+      const comment = req.body;
+      const result = await commentCollection.insertOne(comment);
+      res.send(result);
+    });
 
-		app.post('/reported-comment', async (req, res) => {
-			const reportedComment = req.body;
-			const result = await reportedCommentCollection.insertOne(reportedComment);
-			res.send(result);
-		});
+    app.post("/reported-comment", async (req, res) => {
+      const reportedComment = req.body;
+      const result = await reportedCommentCollection.insertOne(reportedComment);
+      res.send(result);
+    });
 
-		// ===========================
-		// PATCH Requests
-		// ===========================
+    app.post("/create-payment", async (req, res) => {
+      const { price } = req.body;
+      const amount = Math.round(price * 100);
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount,
+        currency: "usd",
+        payment_method_types: ["card"],
+      });
+      res.send({ clientSecret: paymentIntent.client_secret });
+    });
 
-		app.patch('/post-data/upVote/:id', async (req, res) => {
-			try {
-				const id = req.params.id;
-				if (!ObjectId.isValid(id)) {
-					return res.status(400).send({ error: 'Invalid ID format' });
-				}
+    // ===========================
+    // PATCH Requests
+    // ===========================
 
-				const query = { _id: new ObjectId(id) };
-				const updateDoc = { $inc: { upVote: 1 } };
-				const options = { upsert: false };
+    app.patch("/post-data/upVote/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).send({ error: "Invalid ID format" });
+        }
 
-				const result = await postCollection.updateOne(query, updateDoc, options);
-				res.send(result);
-			} catch (error) {
-				console.error('Error in upvote route:', error);
-				res.status(500).send({ error: 'Internal server error' });
-			}
-		});
+        const query = { _id: new ObjectId(id) };
+        const updateDoc = { $inc: { upVote: 1 } };
+        const options = { upsert: false };
 
+        const result = await postCollection.updateOne(
+          query,
+          updateDoc,
+          options
+        );
+        res.send(result);
+      } catch (error) {
+        console.error("Error in upvote route:", error);
+        res.status(500).send({ error: "Internal server error" });
+      }
+    });
 
-app.patch('/user/role/:email', async (req, res) => {
-  const email = req.params.email;
-  const { role } = req.body;
+    app.patch("/user/role/:email", async (req, res) => {
+      const email = req.params.email;
+      const { role } = req.body;
 
-  const filter = { email: email };
-  const updateDoc = {
-    $set: { role: role }, // Correct way to update the 'role' field
-  };
+      const filter = { email: email };
+      const updateDoc = {
+        $set: { role: role }, // Correct way to update the 'role' field
+      };
 
-  const result = await userCollection.updateOne(filter, updateDoc);
-  res.send(result);
-});
+      const result = await userCollection.updateOne(filter, updateDoc);
+      res.send(result);
+    });
 
-		// ===========================
-		// DELETE Requests
-		// ===========================
-		
-		app.delete('/post-delete/:id', async(req, res) => {
-			const id = req.params.id;
-			const query = { _id: new ObjectId(id) }
-			const result = await postCollection.deleteOne(query);
-			res.send(result)
-		})
+    app.patch("/update/membership/:email", async (req, res) => {
+      const email = req.params.email;
+      const { membership } = req.body;
 
-		// ===========================
-		// Connect to DB
-		// ===========================
+      const filter = { email: email };
+      const updateDoc = {
+        $set: { membership: membership },
+      };
+      const result = await userCollection.updateOne(filter, updateDoc);
+      res.send(result);
+    });
 
-		await client.connect();
-		await client.db('admin').command({ ping: 1 });
-		console.log('✅ Successfully connected to MongoDB!');
-	} finally {
-		// Optionally close later
-	}
+    // ===========================
+    // DELETE Requests
+    // ===========================
+
+    app.delete("/post-delete/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await postCollection.deleteOne(query);
+      res.send(result);
+    });
+
+    // ===========================
+    // Connect to DB
+    // ===========================
+
+    await client.connect();
+    await client.db("admin").command({ ping: 1 });
+    console.log("✅ Successfully connected to MongoDB!");
+  } finally {
+    // Optionally close later
+  }
 }
 
 run().catch(console.dir);
 
 // Default Route
-app.get('/', (req, res) => {
-	res.send('Hello From Byte Forum Server!');
+app.get("/", (req, res) => {
+  res.send("Hello From Byte Forum Server!");
 });
 
 // Start Server
 app.listen(port, () => {
-	console.log(`🚀 Byte Forum Server running on port ${port}`);
+  console.log(`🚀 Byte Forum Server running on port ${port}`);
 });

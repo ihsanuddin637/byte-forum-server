@@ -264,6 +264,20 @@ async function run() {
       res.send(result);
     });
 
+    app.delete("/user-delete/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await userCollection.deleteOne(query);
+      res.send(result);
+    });
+
+    app.delete("/reported-comment-delete/:email", async (req, res) => {
+      const email = req.params.email;
+      const query = { email: email };
+      const result = await reportedCommentCollection.deleteOne(query);
+      res.send(result);
+    });
+
     // ===========================
     // Connect to DB
     // ===========================

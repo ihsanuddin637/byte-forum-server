@@ -6,6 +6,12 @@ const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const stripe = require("stripe")(process.env.STRIPE_SK_KEY);
 const port = process.env.PORT || 3000;
 
+const admin = require("firebase-admin");
+const decoded = Buffer.from(process.env.FB_SERVICE_KEY, "base64").toString(
+  "utf8"
+);
+const serviceAccount = JSON.parse(decoded);
+
 app.use(cors());
 app.use(express.json());
 
@@ -18,6 +24,34 @@ const client = new MongoClient(uri, {
     deprecationErrors: true,
   },
 });
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
+
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeaders = req.headers?.authorization;
+  console.log(authHeaders);
+
+  if (!authHeaders || !authHeaders.startsWith("Bearer ")) {
+    return res.status(401).send({ message: "Unauthorized Access" });
+  }
+  const token = authHeaders.split(" ")[1];
+  try {
+    const decode = await admin.auth().verifyIdToken(token);
+    req.decode = decode;
+    next();
+  } catch (error) {
+    return res.status(401).send({ message: "Unauthorized Access" });
+  }
+};
+
+const verifyTokenEmail = async (req, res, next) => {
+  if (req.params.email !== req.decode.email) {
+    return res.status(403).send({ message: "Forbidden Access" });
+  }
+  next();
+};
 
 async function run() {
   try {
@@ -42,7 +76,7 @@ async function run() {
       res.send({ count });
     });
 
-    app.get("/post-data", async (req, res) => {
+    app.get("/post-data", verifyFirebaseToken, async (req, res) => {
       const postData = req.body;
       const result = await postCollection.find(postData).toArray();
       res.send(result);
@@ -53,45 +87,84 @@ async function run() {
       res.send(result);
     });
 
+    app.get("/post-data/popularity", async (req, res) => {
+      try {
+        const result = await postCollection
+          .aggregate([
+            {
+              $addFields: {
+                voteDifference: { $subtract: ["$upVote", "$downVote"] },
+              },
+            },
+            {
+              $sort: { voteDifference: -1, time: -1 }, // Popular + most recent
+            },
+          ])
+          .toArray();
+
+        res.send(result);
+      } catch (error) {
+        console.error("Error in popularity route:", error);
+        res.status(500).send({ error: "Failed to fetch popular posts." });
+      }
+    });
+
     app.get("/post-data/:id", async (req, res) => {
       const id = req.params.id;
       const result = await postCollection.findOne({ _id: new ObjectId(id) });
       res.send(result);
     });
 
-    app.get("/user-data", async (req, res) => {
+    app.get("/user-data", verifyFirebaseToken, async (req, res) => {
       const user = req.body;
       const result = await userCollection.find(user).toArray();
       res.send(result);
     });
 
-    app.get("/user/:email", async (req, res) => {
-      const result = await postCollection
-        .find({ email: req.params.email })
-        .toArray();
-      res.send(result);
-    });
+    app.get(
+      "/user/:email",
+      verifyFirebaseToken,
+      verifyTokenEmail,
+      async (req, res) => {
+        const result = await postCollection
+          .find({ email: req.params.email })
+          .toArray();
+        res.send(result);
+      }
+    );
 
-    app.get("/my-post/user/:email", async (req, res) => {
-      const result = await postCollection
-        .find({ email: req.params.email })
-        .sort({ time: -1 })
-        .limit(3)
-        .toArray();
-      res.send(result);
-    });
+    app.get(
+      "/my-post/user/:email",
+      verifyFirebaseToken,
+      verifyTokenEmail,
+      async (req, res) => {
+        const result = await postCollection
+          .find({ email: req.params.email })
+          .sort({ time: -1 })
+          .limit(3)
+          .toArray();
+        res.send(result);
+      }
+    );
 
-    app.get("/users/:email", async (req, res) => {
-      const result = await userCollection.findOne({ email: req.params.email });
-      res.send(result);
-    });
+    app.get(
+      "/users/:email",
+      verifyFirebaseToken,
+      verifyTokenEmail,
+      async (req, res) => {
+        const result = await userCollection.findOne({
+          email: req.params.email,
+        });
+        res.send(result);
+      }
+    );
 
     app.get("/users/role/:email", async (req, res) => {
       const result = await userCollection.findOne({ email: req.params.email });
       res.send({ role: result?.role });
     });
 
-    app.get("/tag-data", async (req, res) => {
+    app.get("/tag-data", verifyFirebaseToken, async (req, res) => {
       const tag = req.body;
       const result = await tagCollection.find(tag).toArray();
       res.send(result);
@@ -103,13 +176,13 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/comment-data", async (req, res) => {
+    app.get("/comment-data", verifyFirebaseToken, async (req, res) => {
       const comment = req.body;
       const result = await commentCollection.find(comment).toArray();
       res.send(result);
     });
 
-    app.get("/reported-comment", async (req, res) => {
+    app.get("/reported-comment", verifyFirebaseToken, async (req, res) => {
       const reportedComment = req.body;
       const result = await reportedCommentCollection
         .find(reportedComment)
@@ -117,7 +190,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/post-comment-data/:id", async (req, res) => {
+    app.get("/post-comment-data/:id", verifyFirebaseToken, async (req, res) => {
       const id = req.params.id;
       const query = { postId: id };
       const result = await commentCollection.find(query).toArray();
@@ -147,11 +220,26 @@ async function run() {
       }
     });
 
+    app.get("/pagination", async (req, res) => {
+      const page = parseInt(req.query.page) || 0;
+      const limit = parseInt(req.query.limit) || 5;
+      const skip = page * limit;
+
+      const result = await postCollection
+        .find({})
+        .sort({ time: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      res.send(result);
+    });
+
     // ===========================
     // POST Requests
     // ===========================
 
-    app.post("/post-data", async (req, res) => {
+    app.post("/post-data", verifyFirebaseToken, async (req, res) => {
       const postData = req.body;
       postData.time = new Date().toISOString();
       const result = await postCollection.insertOne(postData);
@@ -171,13 +259,13 @@ async function run() {
       res.send(result);
     });
 
-    app.post("/tag-data", async (req, res) => {
+    app.post("/tag-data", verifyFirebaseToken, async (req, res) => {
       const tag = req.body;
       const result = await tagCollection.insertOne(tag);
       res.send(result);
     });
 
-    app.post("/announcement-data", async (req, res) => {
+    app.post("/announcement-data", verifyFirebaseToken, async (req, res) => {
       const announcement = req.body;
       const result = await announcementCollection.insertOne(announcement);
       res.send(result);
@@ -216,11 +304,30 @@ async function run() {
         if (!ObjectId.isValid(id)) {
           return res.status(400).send({ error: "Invalid ID format" });
         }
-
         const query = { _id: new ObjectId(id) };
         const updateDoc = { $inc: { upVote: 1 } };
         const options = { upsert: false };
+        const result = await postCollection.updateOne(
+          query,
+          updateDoc,
+          options
+        );
+        res.send(result);
+      } catch (error) {
+        console.error("Error in upvote route:", error);
+        res.status(500).send({ error: "Internal server error" });
+      }
+    });
 
+    app.patch("/post-data/downVote/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).send({ error: "Invalid ID format" });
+        }
+        const query = { _id: new ObjectId(id) };
+        const updateDoc = { $inc: { downVote: 1 } };
+        const options = { upsert: false };
         const result = await postCollection.updateOne(
           query,
           updateDoc,
@@ -278,7 +385,7 @@ async function run() {
 
     app.delete("/reported-comment-delete/:email", async (req, res) => {
       const email = req.params.email;
-      const query = { email: email };
+      const query = { commenter_email: email };
       const result = await reportedCommentCollection.deleteOne(query);
       res.send(result);
     });

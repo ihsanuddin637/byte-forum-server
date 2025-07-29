@@ -394,8 +394,8 @@ async function run() {
     // Connect to DB
     // ===========================
 
-    await client.connect();
-    await client.db("admin").command({ ping: 1 });
+    // await client.connect();
+    // await client.db("admin").command({ ping: 1 });
     console.log("✅ Successfully connected to MongoDB!");
   } finally {
     // Optionally close later

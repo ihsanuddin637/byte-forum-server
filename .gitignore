@@ -1,3 +1,4 @@
 node_modules
 .env
 byte-forum-firebase-adminsdk-fbsvc-3adedce38b.json
+.vercel

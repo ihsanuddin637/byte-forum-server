@@ -115,7 +115,7 @@ async function run() {
       res.send(result);
     });
 
-    app.get("/user-data", verifyFirebaseToken, async (req, res) => {
+    app.get("/user-data", async (req, res) => {
       const user = req.body;
       const result = await userCollection.find(user).toArray();
       res.send(result);
@@ -164,7 +164,7 @@ async function run() {
       res.send({ role: result?.role });
     });
 
-    app.get("/tag-data", verifyFirebaseToken, async (req, res) => {
+    app.get("/tag-data", async (req, res) => {
       const tag = req.body;
       const result = await tagCollection.find(tag).toArray();
       res.send(result);

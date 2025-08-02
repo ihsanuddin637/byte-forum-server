@@ -31,7 +31,6 @@ admin.initializeApp({
 
 const verifyFirebaseToken = async (req, res, next) => {
   const authHeaders = req.headers?.authorization;
-  console.log(authHeaders);
 
   if (!authHeaders || !authHeaders.startsWith("Bearer ")) {
     return res.status(401).send({ message: "Unauthorized Access" });
@@ -121,6 +120,11 @@ async function run() {
       res.send(result);
     });
 
+    app.get("/user-data-count/", async (req, res) => {
+      const count = await postCollection.estimatedDocumentCount();
+      res.send({ count });
+    });
+
     app.get(
       "/user/:email",
       verifyFirebaseToken,
@@ -132,6 +136,12 @@ async function run() {
         res.send(result);
       }
     );
+
+    app.get("/user-post-count/:email", async (req, res) => {
+      const email = req.params.email;
+      const count = await postCollection.countDocuments({ email });
+      res.send({ count });
+    });
 
     app.get(
       "/my-post/user/:email",
@@ -182,6 +192,24 @@ async function run() {
       res.send(result);
     });
 
+    // POST /individual-comment-counts
+    app.post("/individual-comment-counts", async (req, res) => {
+      const { postIds } = req.body;
+
+      try {
+        const counts = await Promise.all(
+          postIds.map(async (postId) => {
+            const count = await commentCollection.countDocuments({ postId });
+            return { postId, commentCount: count };
+          })
+        );
+
+        res.send(counts);
+      } catch (err) {
+        res.status(500).send({ error: "Failed to fetch comment counts" });
+      }
+    });
+
     app.get("/reported-comment", verifyFirebaseToken, async (req, res) => {
       const reportedComment = req.body;
       const result = await reportedCommentCollection
@@ -190,11 +218,23 @@ async function run() {
       res.send(result);
     });
 
+    app.get("/reported-comment-count", async (req, res) => {
+      const count = await reportedCommentCollection.estimatedDocumentCount();
+      res.send({ count });
+    });
+
     app.get("/post-comment-data/:id", verifyFirebaseToken, async (req, res) => {
       const id = req.params.id;
       const query = { postId: id };
       const result = await commentCollection.find(query).toArray();
       res.send(result);
+    });
+
+    app.get("/post-comment-count/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { postId: id };
+      const count = await commentCollection.countDocuments(query);
+      res.send({ count });
     });
 
     app.get("/my-comment/:email", async (req, res) => {
@@ -226,6 +266,69 @@ async function run() {
       const skip = page * limit;
 
       const result = await postCollection
+        .find({})
+        .sort({ time: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      res.send(result);
+    });
+
+    app.get("/my-post-pagination/:email", async (req, res) => {
+      const email = req.params.email;
+      const page = parseInt(req.query.page) || 0;
+      const limit = parseInt(req.query.limit) || 10;
+      const skip = page * limit;
+
+      const result = await postCollection
+        .find({ email })
+        .sort({ time: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      res.send(result);
+    });
+
+    app.get("/comment-pagination/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { postId: id };
+      const page = parseInt(req.query.page) || 0;
+      const limit = parseInt(req.query.limit) || 10;
+      const skip = page * limit;
+
+      const result = await commentCollection
+        .find(query)
+        .sort({ time: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      res.send(result);
+    });
+
+    app.get("/user-data-pagination", async (req, res) => {
+      const page = parseInt(req.query.page) || 0;
+      const limit = parseInt(req.query.limit) || 10;
+      const skip = page * limit;
+
+      const result = await userCollection
+        .find({})
+        .sort({ time: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray();
+
+      res.send(result);
+    });
+
+    app.get("/reported-comment-pagination", async (req, res) => {
+      const page = parseInt(req.query.page) || 0;
+      const limit = parseInt(req.query.limit) || 10;
+      const skip = page * limit;
+
+      const result = await reportedCommentCollection
         .find({})
         .sort({ time: -1 })
         .skip(skip)
